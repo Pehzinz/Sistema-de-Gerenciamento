@@ -1,5 +1,7 @@
 # Revisão de segurança, qualidade e desempenho
 
+> Registro histórico de revisão. A hospedagem antiga foi descontinuada; para instalar e configurar a versão atual, consulte [PUBLICACAO.md](PUBLICACAO.md) e [INTEGRACOES.md](INTEGRACOES.md).
+
 Data: 5 de novembro de 2026.
 
 Revisão estática do código da API, entidades, repositórios, serviços, configuração e das 11 telas React, complementada por testes locais. Acesso ao Railway, painel do Supabase, Cloudinary e Telegram não foi realizado. Não houve alteração de dados nem publicação em produção. A revisão não equivale a um pentest, teste de carga ou certificação de ausência de vulnerabilidades.

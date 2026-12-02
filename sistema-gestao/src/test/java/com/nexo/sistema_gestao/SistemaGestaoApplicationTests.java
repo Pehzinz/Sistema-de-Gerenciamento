@@ -75,6 +75,20 @@ class SistemaGestaoApplicationTests {
                 + produto.getCategoria().getId() + "},\"custoUnitario\":" + custo + "}";
     }
 
+    @Test void integrationStatusIsAdminOnlyAndContainsNoCredentials() throws Exception {
+        assertEquals(401, call("GET", "/api/integracoes", null, null).statusCode());
+        assertEquals(403, call("GET", "/api/integracoes", colaboradorToken, null).statusCode());
+        var response = call("GET", "/api/integracoes", adminToken, null);
+        assertEquals(200, response.statusCode());
+        assertEquals(json.readTree("{\"ia\":{\"provedor\":\"none\",\"configurada\":false},"
+                + "\"pagamento\":{\"provedor\":\"none\",\"configurada\":false},"
+                + "\"comunicacao\":{\"provedor\":\"none\",\"configurada\":false}}"), json.readTree(response.body()));
+        assertEquals("no-store", response.headers().firstValue("Cache-Control").orElseThrow());
+        var health = call("GET", "/api/health", null, null);
+        assertEquals(200, health.statusCode());
+        assertEquals("UP", json.readTree(health.body()).path("status").asText());
+    }
+
     @Test void browserPreflightAllowsCostPatchOnlyFromConfiguredOrigins() throws Exception {
         var uri = URI.create("http://localhost:" + environment.getProperty("local.server.port") + "/api/produtos/" + produto.getId() + "/custo");
         var request = HttpRequest.newBuilder(uri).method("OPTIONS", HttpRequest.BodyPublishers.noBody())

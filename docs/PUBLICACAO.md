@@ -1,122 +1,123 @@
-# Configuração, publicação e GitHub
+# Instalação, hospedagem e banco de dados
 
-As alterações estão nos arquivos locais. A publicação e o commit não foram executados.
+Este guia descreve uma **instalação nova**, independente da antiga hospedagem no Railway. Não há domínio público ativo, banco compartilhado, conta de demonstração ou credenciais do autor a reutilizar. O início rápido com Docker está no [README](../README.md#instalação-com-docker).
 
-## Atualização: banco reiniciado para demonstração
+## Escolha a forma de hospedar
 
-O responsável informou posteriormente que apagou as tabelas. Para o cadastro inicial e recuperação após essa limpeza, siga [Recuperar o cadastro](RECUPERAR_CADASTRO.md). Os resultados históricos listados abaixo pertencem ao banco anterior à limpeza e não confirmam o estado da base atual.
+| Opção | O que provisionar | Como conectar |
+| --- | --- | --- |
+| Servidor/VPS com Docker | Docker Compose, disco persistente, domínio e proxy HTTPS | Use `compose.yaml`; o Nginx entrega a interface e encaminha `/api` |
+| Serviços separados | Serviço Java/container, hospedagem estática e PostgreSQL gerenciado | Defina as variáveis do backend e compile o frontend com `VITE_API_URL` |
+| Desenvolvimento local | JDK 21, Node 24 e PostgreSQL | Use os arquivos `.env.example` de cada aplicação |
 
-## Publicar a integração Cloudinary agora
+Não é necessário contratar um provedor específico. Escolha recursos, região, limites e backup de acordo com sua operação. Este repositório não cria contas nem provisiona serviços na nuvem.
 
-A revisão dos registros históricos pode seguir separadamente da publicação da API corrigida. Os scripts SQL deste repositório são manuais: o deploy não os executa e não corrige operadores históricos por aproximação.
+## Servidor com Docker Compose
 
-1. No Railway, confirme que as três variáveis `CLOUDINARY_*` estão no serviço **Sistema-Gestão** (backend). Aplique as mudanças pendentes pelo botão de deploy do painel. Use as credenciais novas, sem copiá-las para o código.
-2. Envie a branch ao GitHub, abra o pull request e aguarde a CI. Revise e faça merge em `main` quando quiser publicar. Se os dois serviços Railway acompanham `main`, ambos precisam concluir o deploy.
-3. Confira os diretórios raiz dos serviços: backend `sistema-gestao`; frontend `nexo-gestao-front`. Mantenha `VITE_API_URL` no frontend apontando para a API e `CORS_ALLOWED_ORIGINS` no backend apontando para o site. O Dockerfile do backend já gera o JAR; não há migração SQL automática.
-4. Espere os dois deploys terminarem. Abra o site, saia e entre novamente como administrador. Em **Cadastrar produto**, escolha uma imagem JPG, PNG ou WebP com até 5 MB. Confirme que a prévia aparece e salve um produto de teste, ou use a edição de um produto existente.
-5. Na nova conta Cloudinary, confira o arquivo enviado em **Media Library / Assets**, dentro de `nexo/<id-da-empresa>`. Recarregue o produto no sistema e confirme que a foto persiste. Links antigos continuam apontando para a conta antiga e não são reescritos pelo deploy.
-6. Se houver 503 no pedido de assinatura, confira as três variáveis no backend e se o deploy das variáveis foi aplicado. Se o Cloudinary responder 401/403, confira se a chave e o segredo são do mesmo ambiente do Cloud name. Não crie preset unsigned: o fluxo novo não utiliza presets.
+1. Clone o repositório, copie `.env.example` da raiz para `.env` e preencha os segredos conforme o README.
+2. Execute `docker compose config --quiet` e `docker compose up -d --build --wait`.
+3. Verifique `http://localhost:8088/api/health` e faça o cadastro inicial pela interface.
+4. Configure um proxy HTTPS na entrada do servidor encaminhando o seu domínio para `127.0.0.1:8088`. O Compose publica essa porta apenas no host local.
+5. Defina `CORS_ALLOWED_ORIGINS=https://gestao.seu-dominio.com` e recrie a API. Quando tudo usa a mesma origem, deixe o build do frontend com `VITE_API_URL` vazio, como no Compose.
+6. Configure os proxies confiáveis e o limite de requisições na entrada, conforme a seção de proxies abaixo.
+7. Prepare backup do volume do PostgreSQL e teste uma restauração antes de usar dados importantes.
 
-O teste com a conta real é feito depois do deploy. Os testes automatizados verificam a assinatura e o fluxo do navegador com credenciais e respostas fictícias, sem consumir sua conta Cloudinary.
+O frontend depende da API saudável; a API aguarda o PostgreSQL aceitar conexões. O endpoint público `GET /api/health` responde apenas `{"status":"UP"}` para indicar que o processo HTTP está em execução. Ele não verifica serviços externos nem garante a disponibilidade contínua do banco.
 
-## Pendências que não devem ser corrigidas apagando registros
+O volume `postgres_data` mantém os dados entre reinícios. `docker compose down` preserva esse volume. Não remova volumes para atualizar versões. Mudar `POSTGRES_PASSWORD`, usuário ou banco no `.env` não modifica automaticamente uma instância PostgreSQL já inicializada; altere as credenciais no banco e na aplicação de forma coordenada.
 
-A captura do diagnóstico detalhado informa que o usuário 1 é o único administrador da empresa 1 e tem 29 vendas vinculadas. Duas vendas verificadas têm `empresa_id` nulo; outra pertence à empresa 5 e está atribuída ao usuário da empresa 1. Não apagar esse administrador, preencher empresas ausentes por suposição ou trocar o operador da venda sem comprovação. Alterar a senha conhecida dessa conta pelo fluxo de edição de colaboradores, mantendo o acesso administrativo.
+Referência: [dependências e healthchecks do Compose](https://docs.docker.com/compose/how-tos/startup-order).
 
-Confirmar a proteção da Data API separadamente. Se esse Supabase atende somente este sistema JDBC, desativar **Integrations → Data API → Enable Data API**; se atende outro sistema, revisar RLS/permissões conforme a auditoria. O código publicado não aplica alterações de RLS ao banco automaticamente.
+## API e frontend em serviços separados
 
-## Conta de imagens escolhida
+**API:** use `sistema-gestao` como contexto de build do Dockerfile, ou compile com `bash mvnw clean package` nessa pasta e execute `java -jar target/sistema-gestao-0.0.1-SNAPSHOT.jar`. O container inclui Java 21, escuta `PORT` (8080 por padrão) e roda sem usuário root. Configure o caminho de healthcheck como `/api/health`.
 
-O projeto continuará usando Cloudinary para as fotos. O responsável confirmou que a conta acessível é nova e que adicionou `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET` ao backend no Railway. Os valores não foram lidos nem testados por esta revisão. Usar credenciais novas em substituição às que apareceram em capturas.
+**Frontend:** use `nexo-gestao-front` como diretório do projeto, execute `npm ci` e `npm run build`, e publique `dist`. Configure `VITE_API_URL=https://api.seu-dominio.com` **antes** do build. O host estático deve redirecionar rotas como `/dashboard` e `/caixa` para `index.html`. Não use `npm run dev` em produção.
 
-As fotos existentes continuam apontando para a conta antiga, atualmente inacessível. Trocar credenciais configura os próximos uploads, mas não transfere arquivos antigos. Preserve os links existentes; para transferir as fotos será necessário obter os arquivos e enviá-los à nova conta. Não tente desativar o preset da conta antiga sem acesso a ela. O novo fluxo assinado não usa esse preset.
+O Dockerfile do frontend incluído é pensado para o Compose: seu Nginx procura o hostname interno `api`. Para usar a imagem isoladamente com outra API, adapte `nginx.conf` ou utilize uma hospedagem estática para `dist`. Variáveis `VITE_` entram no JavaScript público, conforme a [documentação do Vite](https://vite.dev/guide/env-and-mode).
 
-## Próximo passo: diagnóstico sem alterar o banco
+## Variáveis de configuração
 
-Abra `sistema-gestao/db/diagnostico_resumo.sql`, copie todo o conteúdo e execute em **Supabase → SQL Editor → New query → Run**. O resultado é uma tabela com contagens de possíveis problemas de integridade e configuração de acesso. Ela não contém credenciais ou dados pessoais. As últimas linhas indicam configuração de RLS/permissões; não confirmam sozinhas que a Data API está exposta.
+No Compose, use o `.env` da **raiz**. Para iniciar o Java manualmente a partir de `sistema-gestao`, use o `.env` dessa pasta, baseado no exemplo do backend. São alternativas de execução; não é necessário manter os dois arquivos sincronizados para usar apenas uma delas.
 
-Revise os resultados antes de executar a migração. O diagnóstico não altera tabelas, fotos ou registros. A migração `001_hardening.sql` é uma etapa posterior, após revisão e backup.
+O backend importa `.env` como Java Properties: escreva `CHAVE=valor` sem aspas. Use caminhos com `/` para certificados. Em hospedagens gerenciadas, informe as variáveis no painel/gerenciador de segredos; elas prevalecem sobre o arquivo. Referência: [configuração externa do Spring Boot](https://docs.spring.io/spring-boot/reference/features/external-config.html).
 
-## Resultados informados do banco existente
+| Variável | Uso | Padrão ou observação |
+| --- | --- | --- |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | Provisionamento do PostgreSQL no Compose | Banco/usuário `nexo`; senha obrigatória |
+| `HTTP_PORT`, `POSTGRES_PORT` | Portas locais do Compose | 8088 e 5432 |
+| `DB_URL` | Conexão JDBC da API | Obrigatória na execução sem Compose; no Compose usa o serviço `db` |
+| `DB_USER`, `DB_PASSWORD` | Credenciais JDBC | Obrigatórias; no Compose derivam das variáveis PostgreSQL |
+| `JWT_SECRET` | Assinatura dos tokens | Obrigatório, aleatório e com pelo menos 32 bytes |
+| `PORT` | Porta HTTP da API | 8080 |
+| `CORS_ALLOWED_ORIGINS` | Origens exatas da interface, separadas por vírgula | Local: `http://localhost:5173,http://localhost:3000` |
+| `DB_DDL_AUTO` | Estratégia de schema do Hibernate | `update`; em produção evolua para migrações revisadas e `validate` |
+| `DB_POOL_SIZE`, `DB_POOL_MIN_IDLE` | Conexões por instância Java | 5 e 1 |
+| `TRUSTED_PROXY_PATTERN` | Regex dos endereços dos proxies confiáveis | `(?!)`, nenhum proxy confiável |
+| `AI_PROVIDER`, `PAYMENT_PROVIDER`, `COMMUNICATION_PROVIDER` | Seleção das integrações | `none`; veja [INTEGRACOES.md](INTEGRACOES.md) |
+| `VITE_API_URL` | URL pública da API no build do frontend | Local 8080; em produção, vazio usa `/api` na mesma origem |
 
-Na captura enviada pelo responsável, não apareceram duplicatas, usuários sem empresa, produtos com os problemas verificados ou categorias de outra empresa vinculadas a produtos. Foram encontrados: uma conta com o CPF de teste antigo, três vendas cujo usuário pertence a outra empresa e sete tabelas sem RLS com permissões para `anon`.
+Trocar `JWT_SECRET` invalida as sessões existentes. Nunca versione arquivos `.env`, dumps com dados pessoais ou tokens. Os Dockerfiles excluem arquivos `.env` do contexto de build; as credenciais são fornecidas na execução.
 
-A conta com CPF de teste não deve ser apagada automaticamente: é necessário verificar se ela ainda é usada e se é a única administradora. O código anterior do caixa enviava `usuarioId: 1`, uma explicação possível para a atribuição incorreta das vendas. Isso não permite recuperar com certeza o operador histórico; não escolher um substituto por aproximação.
+## PostgreSQL local ou gerenciado
 
-O arquivo `db/diagnostico_vinculos.sql` retorna somente IDs, perfis e contagens para essa revisão. Ele não altera dados nem apresenta nomes, senhas ou documentos pessoais.
+Para uma instalação fora do Compose, crie um banco e usuário exclusivos para a aplicação. Exemplo de URL:
 
-Para o acesso às tabelas, verificar **Supabase → Integrations → Data API → Enable Data API**. O código deste repositório usa JDBC pelo backend Java e Cloudinary para imagens, sem consultas Supabase REST/GraphQL. Se este projeto Supabase não atende outro sistema que dependa da Data API, desativá-la é a medida imediata recomendada; isso não exige trocar a URL JDBC do Railway. Conferir login e catálogo depois da alteração. Essa medida não ativa RLS e as duas últimas contagens do diagnóstico podem permanecer em sete até o endurecimento específico das permissões/tabelas.
-
-Referência: [Desativar a Data API quando ela não é utilizada](https://supabase.com/docs/guides/api/securing-your-api#disable-the-data-api).
-
-## Antes de publicar
-
-1. Crie backup do banco e valide a versão em staging. Revise a [auditoria](AUDITORIA.md), principalmente contas antigas de teste, RLS/Data API e duplicatas.
-2. No serviço **backend do Railway**, confira `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET` e `CORS_ALLOWED_ORIGINS`. O segredo JWT precisa ser aleatório e ter pelo menos 32 bytes. Trocar o segredo desconecta sessões existentes. As origens CORS devem ser URLs exatas do frontend, separadas por vírgula. O exemplo completo está em `sistema-gestao/.env.example`.
-3. Para gerar um segredo no PowerShell 7: `[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`. Guarde o resultado apenas na variável `JWT_SECRET` do serviço. Nunca em código, prints ou mensagens de commit.
-4. Para fotos, configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET` no backend. Depois do deploy, teste upload como administrador na nova conta. Não há preset antigo a desativar nessa conta nova. Sem essas variáveis, a API retorna 503 explicando que o upload não está configurado. A chave secreta permanece no servidor. [Fluxo oficial de assinatura](https://cloudinary.com/documentation/authentication_signatures).
-5. Para IA, configure `GEMINI_API_KEY` e um `GEMINI_MODEL` disponível na sua conta. Sem a chave, o agente informa que não foi configurado. O modelo é configurável; a disponibilidade real não foi verificada.
-6. Para habilitar o Telegram, configure `TELEGRAM_ENABLED=true` e `BOT_TOKEN`. O bot exige CNPJ, CPF e senha em conversa privada; `TELEGRAM_CHAT_ID` e `TELEGRAM_EMPRESA_ID` deixaram de ser utilizados. Consulte [o fluxo e as permissões](TELEGRAM.md).
-7. No serviço **frontend do Railway**, configure `VITE_API_URL` com a URL HTTPS pública da API. Faça novo build após mudar essa variável: valores `VITE_` são incorporados ao bundle e são públicos. Nenhuma senha/token privado deve receber prefixo `VITE_`. [Variáveis de build no Railway](https://docs.railway.com/variables).
-8. Confirme que o serviço entrega `dist` com fallback para `index.html` em `/admin`, `/caixa` etc. e escuta a porta indicada pelo Railway. Teste atualizar a página diretamente em uma rota interna. Não use o servidor de desenvolvimento Vite como servidor de produção.
-
-## Limites de login
-
-Atrás de um proxy, defina `TRUSTED_PROXY_PATTERN` como a expressão regular dos endereços de entrada confiáveis que encaminham `X-Forwarded-For`. Confira no ambiente publicado que clientes em IPs diferentes têm contadores independentes. Os contadores por IP são locais a cada instância, então use um limite compartilhado na entrada caso haja réplicas. O bloqueio da conta fica no banco e é compartilhado pela web e pelo Telegram. [Configuração do Tomcat](https://tomcat.apache.org/tomcat-11.0-doc/config/valve.html#Remote_IP_Valve).
-
-## Conexão Supabase e migração
-
-O backend já usa Hikari com no máximo cinco conexões por instância. Se usar Session Pooler, copie host/porta/usuário do painel Supabase; o usuário normalmente inclui o identificador do projeto. A URL precisa ser JDBC, por exemplo `jdbc:postgresql://HOST:5432/postgres?...`, com usuário/senha em variáveis separadas. [Conexões oficiais](https://supabase.com/docs/guides/database/connecting-to-postgres).
-
-Para `sslmode=verify-full`, baixe a CA do painel, disponibilize-a na imagem/volume do backend e configure `sslrootcert` para esse caminho. O arquivo de exemplo usa `/app/certs/supabase-ca.crt`, mas esse arquivo não é incluído automaticamente no Dockerfile. Se optar por incluí-lo na imagem, adicione o certificado público em `sistema-gestao/certs/supabase-ca.crt` e uma instrução `COPY certs/supabase-ca.crt /app/certs/supabase-ca.crt` no estágio final do Dockerfile. Não desative a verificação de certificado para resolver erros de configuração.
-
-Execute `sistema-gestao/db/preflight.sql` e revise os resultados. Corrija vínculos/duplicatas com conhecimento do negócio e backup. Então aplique `sistema-gestao/db/001_hardening.sql` primeiro em staging. Ele não é executado pelo Spring nem pela CI. Em bases grandes, a criação de índices pode bloquear escrita; planeje a janela com quem administra o banco.
-
-## Conferir localmente
-
-Na pasta `nexo-gestao-front`:
-
-```powershell
-npm ci
-npm run lint -- --deny-warnings
-npm run build
-npx playwright install chromium
-npm run test:e2e
-npm audit --omit=dev
+```properties
+DB_URL=jdbc:postgresql://HOST:5432/nexo
+DB_USER=usuario_da_aplicacao
+DB_PASSWORD=sua_senha
 ```
 
-Na pasta `sistema-gestao`, com JDK 21 ou superior:
+Essa URL é usada pelo **backend**. O navegador nunca se conecta diretamente ao banco. Use a rede privada do provedor quando disponível. Para conexões remotas com TLS, utilize os parâmetros e certificados fornecidos pelo serviço; com validação completa:
 
-```powershell
-.\mvnw.cmd clean verify
+```properties
+DB_URL=jdbc:postgresql://HOST:5432/nexo?sslmode=verify-full&sslrootcert=/app/certs/ca.crt
 ```
 
-O wrapper pode precisar baixar Maven na primeira execução. Se o Windows apontar falha de permissão no cache, execute em um terminal normal com acesso ao seu perfil/cache. Nos testes desta revisão, foi necessário chamar o Maven já instalado no cache explicitamente por causa das restrições do ambiente; o wrapper original foi preservado.
+Monte o certificado público nesse caminho no container, ou disponibilize-o no servidor Java. O Dockerfile não inclui certificados de um banco específico. Uma URL `postgres://...` fornecida pelo host precisa ser convertida para o formato JDBC, com usuário/senha em campos separados. Confira os parâmetros na [documentação do driver PostgreSQL](https://jdbc.postgresql.org/documentation/ssl/).
 
-## Commit e envio para o GitHub
+Se usar um pooler, copie host, porta e usuário exatos do painel. Some as conexões de todas as réplicas e respeite a capacidade do banco. Um banco Supabase também pode ser usado por JDBC; ele é opcional e não há dependência da Data API no código.
 
-Abra o terminal **na raiz deste projeto**. O remoto `origin` já aponta para `https://github.com/Pehzinz/Sistema-de-Gerenciamento` e a branch atual verificada foi `main`.
+### Tabelas e evolução do schema
 
-```powershell
-git status
-git diff
-git switch -c codex/seguranca-responsividade
-git add .
-git diff --cached --stat
-git diff --cached
-git commit -m "Corrige seguranca e adapta layout responsivo"
-git push -u origin codex/seguranca-responsividade
-```
+Em um banco novo, `DB_DDL_AUTO=update` cria as tabelas das entidades JPA. Isso facilita a demonstração e o primeiro uso. Não existe carga automática de dados, conta padrão ou restauração do banco antigo.
 
-O `commit` salva a revisão localmente; o `push` envia a branch ao GitHub. Na revisão do diff, confira que não há credenciais ou arquivos pessoais. `.env`, `node_modules`, `dist` e saídas do Playwright estão no `.gitignore`. Já existiam alterações locais em `App.css` e `WebConfig.java`; elas foram preservadas e também aparecerão no commit se você usar `git add .`.
+Para produção, valide o schema em staging, mantenha backup e adote migrações versionadas conforme sua operação; só então use `DB_DDL_AUTO=validate`. Não configure `create` ou `create-drop` em um banco com dados que precisam ser preservados.
 
-Se for seu primeiro commit e o Git pedir identidade, configure o nome/email **deste repositório**, usando seus dados ou o email privado disponibilizado pelo GitHub:
+A pasta `sistema-gestao/db` contém diagnósticos e migrações **manuais**, que não são executados automaticamente. `001_hardening.sql` adiciona índices/restrições a tabelas já existentes; `002_custos_produtos.sql` adiciona colunas de custo a bases antigas. Esses arquivos não substituem uma migração inicial completa. Leia cada script e execute somente o que se aplica à sua base, após backup e revisão.
 
-```powershell
-git config user.name "Seu Nome"
-git config user.email "Seu email de commit"
-```
+### Backup e atualização
 
-Abra o [repositório no GitHub](https://github.com/Pehzinz/Sistema-de-Gerenciamento) e use **Compare & pull request** para comparar `codex/seguranca-responsividade` com `main`. Aguarde a CI e revise o diff. Depois de preparar as variáveis e o banco, faça merge. Se o Railway acompanha `main`, esse merge poderá disparar a publicação automaticamente.
+Agende backups usando as ferramentas do banco/provedor e teste restauração em um banco separado. Para PostgreSQL em Docker, o utilitário `pg_dump` já está no container `db`; exporte backups para um destino protegido e externo ao volume da aplicação. Guarde também os arquivos de mídia na conta do serviço de imagens.
 
-Se o push for rejeitado ou houver conflitos, examine a mensagem antes de prosseguir. Evite `push --force` e `reset --hard`, pois podem sobrescrever trabalho.
+Antes de atualizar, confira as mudanças de schema e faça backup. Atualize o código e execute `docker compose up -d --build --wait`. Confira cadastro/login, registro de venda, estoque e relatórios depois da atualização.
+
+## Proxies e limites de login
+
+O backend limita tentativas de autenticação por IP. Cinco senhas incorretas bloqueiam a conta por 15 minutos, tanto na web quanto no Telegram. Os contadores por IP ficam na memória de cada instância; para múltiplas réplicas, configure limites compartilhados no proxy de entrada.
+
+Sem proxy confiável, a API ignora `X-Forwarded-For`. No Compose, configure `TRUSTED_PROXY_PATTERN` com uma regex que corresponda **somente** ao endereço/rede interna do Nginx, usando uma rede de containers controlada. O Nginx do repositório substitui o cabeçalho de origem pelo IP de quem se conecta a ele. Se houver outro proxy à frente, configure também o Nginx para reconhecer apenas esse proxy antes de repassar o IP real. Sem isso, vários clientes podem compartilhar o mesmo contador.
+
+Não use uma regex universal para aceitar cabeçalhos de qualquer origem. Referência: [Remote IP Valve do Tomcat](https://tomcat.apache.org/tomcat-11.0-doc/config/valve.html#Remote_IP_Valve).
+
+## Integrações e mídia
+
+IA e comunicação podem ser ativadas independentemente. Pagamento online e WhatsApp exigem implementar os adaptadores e os fluxos descritos em [INTEGRACOES.md](INTEGRACOES.md). No padrão `none`, o sistema não faz cobranças, não envia mensagens e não chama provedores de IA.
+
+Para upload de fotos, configure `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` e `CLOUDINARY_API_SECRET` no backend. Sem essas variáveis, o upload responde 503 e os demais recursos continuam disponíveis. Os uploads usam assinatura gerada no servidor; não é necessário expor o segredo no frontend. Trocar de conta configura os próximos uploads e não transfere imagens antigas. Referência: [assinaturas do Cloudinary](https://cloudinary.com/documentation/authentication_signatures).
+
+## Diagnóstico rápido
+
+| Sintoma | O que conferir |
+| --- | --- |
+| Compose pede um segredo | Preencha o `.env` da raiz e rode `docker compose config --quiet` |
+| API não inicia | URL/credenciais/permissões do PostgreSQL, segredo JWT e log de inicialização |
+| Porta já ocupada | Ajuste `HTTP_PORT`/`POSTGRES_PORT`; no modo manual, `PORT` e `VITE_API_URL` |
+| Interface recebe 404/HTML ao chamar API | Proxy de `/api` ou `VITE_API_URL` no build |
+| Atualizar `/dashboard` retorna 404 | Fallback de rotas para `index.html` na hospedagem estática |
+| Erro de CORS | Origem exata, esquema HTTPS e porta em `CORS_ALLOWED_ORIGINS` |
+| Provedor selecionado não inicia | Credenciais faltando ou adaptador ainda não implementado |
+| Upload indisponível | As três variáveis Cloudinary no backend |
+
+Os documentos de auditoria e diagnósticos anteriores registram a evolução do projeto e podem citar a infraestrutura antiga. Para uma instalação nova, utilize este guia e os exemplos de ambiente atuais.

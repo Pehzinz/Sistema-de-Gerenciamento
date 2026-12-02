@@ -77,7 +77,7 @@
 		<!-- Biblioteca Oficial do Telegram -->
 		<dependency>
 			<groupId>org.telegram</groupId>
-			<artifactId>telegrambots-spring-boot-starter</artifactId>
+			<artifactId>telegrambots</artifactId>
 			<version>6.8.0</version>
 		</dependency>
 		<!-- Dependencia do cache para o navegador -->

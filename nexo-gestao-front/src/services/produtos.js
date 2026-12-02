@@ -24,7 +24,7 @@ export function validarCustoPersistido(produto, esperado) {
   }
 }
 
-export const API_ESTOQUE_DESATUALIZADA = 'O servidor ainda não confirmou suporte a cota de tempo e validade comercial. Atualize o back-end no Railway antes de salvar. Os dados do formulário foram mantidos.';
+export const API_ESTOQUE_DESATUALIZADA = 'O servidor ainda não confirmou suporte a cota de tempo e validade comercial. Atualize o backend da sua instalação antes de salvar. Os dados do formulário foram mantidos.';
 
 export async function garantirSuporteControleEstoque(token) {
   const resposta = await apiFetch(BASE_URL + '/api/produtos/recursos', {

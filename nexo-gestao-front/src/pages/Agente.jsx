@@ -8,17 +8,38 @@ function Agente() {
   const [mensagens, setMensagens] = useState([
     { 
       remetente: 'IA', 
-      texto: 'Olá, chefe! Sou o seu Consultor de Negócios do Nexo Gestão. Estou conectado aos dados da nossa loja em tempo real. Como posso ajudar a analisar suas vendas, faturamento ou estoque hoje?' 
+      texto: 'Consulte vendas, estoque e relatórios pelos atalhos abaixo ou digite /ajuda. As consultas rápidas funcionam sem IA. Para conversar com o consultor em linguagem natural, o responsável pela instalação precisa configurar um provedor de IA.'
     }
   ]);
   const [input, setInput] = useState('');
   const [carregando, setCarregando] = useState(false);
+  const [statusIa, setStatusIa] = useState('carregando');
   const [iniciais] = useState(() => {
     const partes = (sessionStorage.getItem('nome') || 'Usuário Local').trim().split(/\s+/);
     return partes.length > 1 ? (partes[0][0] + partes[1][0]).toUpperCase() : partes[0].slice(0, 2).toUpperCase();
   }); // Estado para as iniciais
   
   const fimChatRef = useRef(null);
+
+  useEffect(() => {
+    let ativo = true;
+    const token = sessionStorage.getItem('token');
+    async function carregarIntegracoes() {
+      try {
+        const resposta = await fetch(BASE_URL + '/api/integracoes', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!resposta.ok) throw new Error('Configuração indisponível');
+        const dados = await resposta.json();
+        if (typeof dados?.ia?.configurada !== 'boolean') throw new Error('Configuração inválida');
+        if (ativo) setStatusIa(dados.ia.configurada ? 'configurada' : 'desativada');
+      } catch {
+        if (ativo) setStatusIa('indisponivel');
+      }
+    }
+    void carregarIntegracoes();
+    return () => { ativo = false; };
+  }, []);
 
   const rolarParaFinal = () => {
     fimChatRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -96,9 +117,10 @@ function Agente() {
               </div>
               <h1 style={{ margin: 0, color: '#333', fontSize: '28px' }}>Consultor de Negócios</h1>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: '#e8f5e9', padding: '8px 15px', borderRadius: '20px' }}>
-              <span style={{ width: '10px', height: '10px', backgroundColor: '#27ae60', borderRadius: '50%', display: 'inline-block' }}></span>
-              <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#1e8e3e' }}>Agente Online</span>
+            <div role="status" style={{ display: 'flex', alignItems: 'center', gap: '10px', backgroundColor: '#f3e8ff', padding: '8px 15px', borderRadius: '20px' }}>
+              <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#71368a' }}>
+                {{ carregando: 'Verificando configuração…', configurada: 'IA configurada', desativada: 'Consultas locais · IA opcional', indisponivel: 'Configuração da IA indisponível' }[statusIa]}
+              </span>
             </div>
           </div>
 

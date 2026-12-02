@@ -10,17 +10,18 @@ class TelegramServiceTests {
     TelegramService bot;
     TelegramSessaoService sessoes;
     ConsultaNegocioService consultas;
-    GeminiService ia;
+    AgenteIaService ia;
     Update update;
 
     @BeforeEach void setup() {
         bot = mock(TelegramService.class, CALLS_REAL_METHODS);
         doNothing().when(bot).enviarMensagem(anyString(), anyString());
         sessoes = mock(TelegramSessaoService.class); consultas = mock(ConsultaNegocioService.class);
-        ia = mock(GeminiService.class);
+        ia = mock(AgenteIaService.class);
         ReflectionTestUtils.setField(bot, "sessoes", sessoes);
         ReflectionTestUtils.setField(bot, "consultas", consultas);
-        ReflectionTestUtils.setField(bot, "geminiService", ia);
+        ReflectionTestUtils.setField(bot, "agenteIaService", ia);
+
         update = mock(Update.class, RETURNS_DEEP_STUBS);
         when(update.hasMessage()).thenReturn(true); when(update.getMessage().hasText()).thenReturn(true);
         when(update.getMessage().getChat().isUserChat()).thenReturn(true);

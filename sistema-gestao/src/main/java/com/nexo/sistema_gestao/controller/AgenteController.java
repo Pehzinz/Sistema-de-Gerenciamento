@@ -8,7 +8,7 @@ import com.nexo.sistema_gestao.repository.EventoRepository;
 import com.nexo.sistema_gestao.repository.ProdutoRepository;
 import com.nexo.sistema_gestao.repository.VendaRepository;
 import com.nexo.sistema_gestao.service.EstatisticaService;
-import com.nexo.sistema_gestao.service.GeminiService;
+import com.nexo.sistema_gestao.service.AgenteIaService;
 import com.nexo.sistema_gestao.service.RankingProdutos;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -21,9 +21,9 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/agente")
-public class GeminiController {
+public class AgenteController {
 
-    @Autowired private GeminiService geminiService;
+    @Autowired private AgenteIaService agenteIaService;
     @Autowired private ProdutoRepository produtoRepository;
     @Autowired private VendaRepository vendaRepository;
     @Autowired private EventoRepository eventoRepository;
@@ -97,7 +97,7 @@ public class GeminiController {
 
         contexto.append("\nPergunta do usuário: \"").append(perguntaUsuario).append("\"\n");
 
-        String resposta = geminiService.perguntarParaIA(contexto.toString());
+        String resposta = agenteIaService.perguntarParaIA(contexto.toString());
 
         return ResponseEntity.ok(Map.of("resposta", resposta));
     }

@@ -16,14 +16,14 @@ Validação local: 30 testes Java, 69 testes de interface, lint sem avisos e bui
 
 ## Recuperar a demonstração
 
-1. Salve as alterações em commit e envie para a branch que o Railway publica.
-2. No Railway, publique a nova versão do backend **Sistema-Gestão** e do frontend **Nexo-Gestão-Front**. Aguarde ambos terminarem.
+1. Salve as alterações em commit e envie para a branch usada na sua publicação.
+2. Na sua hospedagem, publique a nova versão do backend e do frontend. Aguarde ambos terminarem.
 3. O backend usa `spring.jpa.hibernate.ddl-auto=update`: na inicialização, o Hibernate tenta criar tabelas ausentes. Isso exige conexão válida e permissão para criar objetos no banco. Apagar tabelas enquanto o processo está ligado não dispara essa inicialização novamente.
 4. Se quiser conferir, execute `sistema-gestao/db/verificar_tabelas.sql` no SQL Editor do Supabase. É uma consulta somente de leitura que funciona mesmo com tabelas ausentes; as sete tabelas devem aparecer como `EXISTE`.
 5. Abra o site atualizado. Caso apareça o nome de uma empresa antiga no login, clique em **Trocar de Empresa**. Cadastre a empresa e o administrador, com senha de pelo menos 6 caracteres, e entre. Se o banco estiver realmente vazio, é possível reutilizar CPF/CNPJ anteriores: a exigência é que não conflitem com registros existentes na base atual.
 6. Se ainda houver falha, abra o último deployment do backend e a aba **Deploy Logs**, não apenas Network Logs. Procure o primeiro erro de banco: tabela ausente, permissão, senha, conexão ou falha na criação do schema. Não envie variáveis secretas junto dos logs.
 
-Não use `create-drop` ou `create` em produção para limpar a demonstração automaticamente. Prefira um projeto Supabase/ambiente Railway separado para demonstrações, evitando apagar dados reais. A limpeza de tabelas não invalida por si só todos os JWTs emitidos: para invalidá-los em uma reinicialização intencional do ambiente de demonstração, troque o `JWT_SECRET` e publique o backend, mantendo o novo segredo somente no Railway.
+Não use `create-drop` ou `create` em produção para limpar a demonstração automaticamente. Prefira um banco e um ambiente separados para demonstrações, evitando apagar dados reais. A limpeza de tabelas não invalida por si só todos os JWTs emitidos: para invalidá-los em uma reinicialização intencional do ambiente de demonstração, troque o `JWT_SECRET` e publique o backend, mantendo o novo segredo somente no ambiente do backend.
 
 Se tabelas forem recriadas pelo Hibernate, confira novamente RLS/permissões e a configuração da Data API. As proteções de tabelas removidas também deixam de existir quando elas são apagadas.
 

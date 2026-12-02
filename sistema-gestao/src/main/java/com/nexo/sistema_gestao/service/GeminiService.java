@@ -2,28 +2,29 @@ package com.nexo.sistema_gestao.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.nexo.sistema_gestao.integration.ProvedorIa;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.*;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
 @Service
-public class GeminiService {
+@ConditionalOnProperty(name = "integrations.ai.provider", havingValue = "gemini")
+public class GeminiService implements ProvedorIa {
     private final String apiKey;
     private final String model;
     private final RestTemplate client;
     private final ObjectMapper mapper = new ObjectMapper();
-    private int requests;
-    private LocalDate day = LocalDate.now();
 
-    public GeminiService(@Value("${GEMINI_API_KEY:}") String apiKey,
-                         @Value("${GEMINI_MODEL:gemini-2.5-flash}") String model) {
-        this.apiKey = apiKey;
-        if (!model.matches("[a-zA-Z0-9.-]+")) throw new IllegalArgumentException("GEMINI_MODEL inválido.");
+    public GeminiService(@Value("${AI_API_KEY:}") String apiKey,
+                         @Value("${AI_MODEL:}") String model) {
+        if (apiKey.isBlank()) throw new IllegalArgumentException("Configure AI_API_KEY ao selecionar AI_PROVIDER=gemini.");
+        this.apiKey = apiKey.trim();
+        if (!model.matches("[a-zA-Z0-9.-]+")) throw new IllegalArgumentException("Configure AI_MODEL com um modelo disponível na sua conta.");
         this.model = model;
         var factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(5000);
@@ -31,16 +32,10 @@ public class GeminiService {
         client = new RestTemplate(factory);
     }
 
-    private synchronized boolean reserve() {
-        if (!day.equals(LocalDate.now())) { day = LocalDate.now(); requests = 0; }
-        if (requests >= 20) return false;
-        requests++;
-        return true;
-    }
+    @Override public String provedor() { return "gemini"; }
+    @Override public boolean configurada() { return true; }
 
-    public String perguntarParaIA(String prompt) {
-        if (apiKey.isBlank()) return "O agente ainda não foi configurado pelo administrador.";
-        if (!reserve()) return "Limite diário de consultas atingido. Retorne amanhã.";
+    @Override public String responder(String prompt) {
         var headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("x-goog-api-key", apiKey);
@@ -51,8 +46,8 @@ public class GeminiService {
             JsonNode text = mapper.readTree(response.getBody()).path("candidates").path(0)
                     .path("content").path("parts").path(0).path("text");
             return text.isTextual() ? text.asText() : "O agente não retornou uma resposta. Tente novamente.";
-        } catch (Exception exception) {
-            return "Não foi possível consultar o agente agora. Tente novamente mais tarde.";
+        } catch (java.io.IOException exception) {
+            throw new IllegalStateException("Resposta inválida do provedor de IA.");
         }
     }
 }

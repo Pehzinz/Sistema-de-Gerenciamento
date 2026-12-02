@@ -503,6 +503,9 @@ function Caixa() {
               ) : (
                 <>
                   <h3 style={{ marginTop: 0, color: '#333', fontSize: '18px' }}>Como será o pagamento?</h3>
+                  <p style={{ color: '#666', fontSize: '14px', lineHeight: '1.5' }}>
+                    Confirme o recebimento fora do sistema antes de concluir. Esta etapa registra a forma de pagamento da venda.
+                  </p>
                   <div className="pdv-payment-options" style={{ display: 'flex', flexDirection: 'column', gap: '15px', marginTop: '20px' }}>
                     {['Crédito', 'Débito', 'Pix', 'Vale Alimentação'].map((forma) => (
                       <label key={forma} style={{ display: 'flex', alignItems: 'center', gap: '15px', padding: '18px 20px', border: formaPagamento === forma ? '2px solid #8e44ad' : '1px solid #e0e0e0', backgroundColor: formaPagamento === forma ? '#fcf9ff' : 'white', borderRadius: '10px', cursor: 'pointer', transition: 'all 0.2s ease' }}>

@@ -10,7 +10,7 @@ Produtos podem ser excluídos com ou sem saldo em qualquer tipo. Excluir categor
 
 ## Investigar a diferença entre o site e o Supabase
 
-O código local não comprova a causa da diferença entre 7 e 12 categorias no ambiente publicado. Não há uma lista fictícia de categorias fixa no frontend. Verifique o banco/projeto conectado ao serviço Railway, a empresa da sessão, categorias inativas e vínculos dos produtos. Não recrie as cinco categorias por suposição.
+O código local não comprova a causa de diferenças na contagem de categorias entre instalações. Não há uma lista fictícia de categorias fixa no frontend. Verifique o banco conectado ao backend, a empresa da sessão, categorias inativas e vínculos dos produtos antes de recriar categorias.
 
 Execute `sistema-gestao/db/diagnostico_categorias.sql` no SQL Editor. As consultas não alteram dados: mostram totais por empresa, IDs, situação ativa, produtos vinculados, duplicidades e vínculos divergentes. Compare esses IDs com a resposta de GET /api/categorias do site. Se os resultados não corresponderem, confira a conexão do serviço e a versão publicada. O script pressupõe as tabelas existentes do sistema.
 

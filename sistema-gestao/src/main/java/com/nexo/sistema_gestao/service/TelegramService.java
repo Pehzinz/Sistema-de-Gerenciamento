@@ -2,6 +2,7 @@ package com.nexo.sistema_gestao.service;
 
 import com.nexo.sistema_gestao.model.Produto;
 import com.nexo.sistema_gestao.model.Venda;
+import com.nexo.sistema_gestao.integration.CanalComunicacao;
 import com.nexo.sistema_gestao.repository.ProdutoRepository;
 import com.nexo.sistema_gestao.repository.VendaRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,20 +17,34 @@ import java.util.List;
 import java.util.Map;
 
 @Service
-@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "telegrambots.enabled", havingValue = "true")
-public class TelegramService extends TelegramLongPollingBot {
+@org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "integrations.communication.provider", havingValue = "telegram")
+public class TelegramService extends TelegramLongPollingBot implements CanalComunicacao {
     @Autowired private TelegramSessaoService sessoes;
     @Autowired private ConsultaNegocioService consultas;
     @Autowired private ProdutoRepository produtoRepository;
     @Autowired private VendaRepository vendaRepository;
-    @Autowired private GeminiService geminiService;
+    @Autowired private AgenteIaService agenteIaService;
     @Autowired private EstatisticaService estatisticaService;
 
-    public TelegramService(@org.springframework.beans.factory.annotation.Value("${BOT_TOKEN}") String token) {
-        super(token);
+    private final String username;
+
+    public TelegramService(@org.springframework.beans.factory.annotation.Value("${TELEGRAM_BOT_TOKEN:}") String token,
+                           @org.springframework.beans.factory.annotation.Value("${TELEGRAM_BOT_USERNAME:}") String username) {
+        super(validarToken(token));
+        if (!username.matches("[a-zA-Z0-9_]{5,32}")) {
+            throw new IllegalArgumentException("Configure TELEGRAM_BOT_USERNAME com o nome do seu bot, sem @.");
+        }
+        this.username = username;
     }
 
-    @Override public String getBotUsername() { return "NexoGestao_bot"; }
+    private static String validarToken(String token) {
+        if (token.isBlank()) throw new IllegalArgumentException("Configure TELEGRAM_BOT_TOKEN ao selecionar COMMUNICATION_PROVIDER=telegram.");
+        return token.trim();
+    }
+
+    @Override public String getBotUsername() { return username; }
+    @Override public String provedor() { return "telegram"; }
+    @Override public boolean configurada() { return true; }
 
     @Override public void onUpdateReceived(Update update) {
         if (!update.hasMessage() || !update.getMessage().hasText()
@@ -68,13 +83,14 @@ public class TelegramService extends TelegramLongPollingBot {
         }
     }
 
-    public void enviarMensagem(String chatId, String texto) {
+    @Override public void enviarMensagem(String chatId, String texto) {
         // Texto simples evita interpretar nomes de produtos como marcação do Telegram.
         for (int inicio = 0; inicio < texto.length(); inicio += 4000) {
             SendMessage message = new SendMessage(chatId, texto.substring(inicio, Math.min(inicio + 4000, texto.length())));
             try { execute(message); }
             catch (TelegramApiException exception) {
                 org.slf4j.LoggerFactory.getLogger(TelegramService.class).warn("Falha ao enviar resposta do Telegram");
+                throw new IllegalStateException("Não foi possível enviar a mensagem pelo Telegram.");
             }
         }
     }
@@ -96,7 +112,7 @@ public class TelegramService extends TelegramLongPollingBot {
         for(Produto p : produtos) { contexto.append("- ").append(p.getNome()).append(" | R$").append(p.getPreco()).append("\n"); }
         contexto.append("\nPergunta: \"").append(perguntaUsuario).append("\"\n");
 
-        String respostaIA = geminiService.perguntarParaIA(contexto.toString());
+        String respostaIA = agenteIaService.perguntarParaIA(contexto.toString());
 
         enviarMensagem(chatId, respostaIA);
     }

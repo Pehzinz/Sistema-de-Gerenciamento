@@ -14,8 +14,8 @@ import java.util.List;
 public class WebConfig {
 
     // Origens (sites) autorizadas a chamar a API, separadas por vírgula.
-    // Para trocar sem mexer no código: crie a variável CORS_ALLOWED_ORIGINS no Railway (serviço do back-end).
-    @Value("${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000,https://nexo-gestao.up.railway.app}")
+    // Configure CORS_ALLOWED_ORIGINS no ambiente do backend em qualquer hospedagem.
+    @Value("${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}")
     private String origensPermitidas;
 
     // O Spring Security usa automaticamente o bean "corsConfigurationSource" (ver .cors(...) em SecurityConfigurations).

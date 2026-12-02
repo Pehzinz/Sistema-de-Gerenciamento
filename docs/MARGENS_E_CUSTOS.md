@@ -1,16 +1,13 @@
 # Receitas e custos semanais
 
-## Corrigir o ambiente publicado
+## Conferir a instalação
 
 O gráfico de áreas da Inteligência usa a lista `fluxo` retornada por
 `GET /api/tendencias/curva-fluxo`, com os campos `receitas` e `custos` por semana.
 
-Na verificação remota de 09/11/2026 em
-`https://sistema-de-gerenciamento-production-9d42.up.railway.app`, usando a origem
-`https://nexo-gestao.up.railway.app`, o preflight de GET retornou 200 e anunciou
-`GET,POST,PUT,DELETE,OPTIONS`; o de PATCH retornou 403 com `Invalid CORS request`.
-Isso comprova o bloqueio desse método no serviço consultado. A consulta foi somente de
-cabeçalhos HTTP, sem login, leitura de registros ou alteração de dados.
+A hospedagem antiga foi descontinuada. Configure sua própria API, frontend e banco
+conforme [PUBLICACAO.md](PUBLICACAO.md). Para o cadastro e a edição de custos,
+confira a versão do backend, o método PATCH no CORS e as colunas do banco abaixo.
 
 1. Confirme que o serviço **backend** publica a branch com estas alterações e usa a raiz
    `sistema-gestao`. Verifique o commit do deployment ativo, não apenas um deploy do frontend.
@@ -27,8 +24,8 @@ cabeçalhos HTTP, sem login, leitura de registros ou alteração de dados.
 6. Salve um custo pela interface, busque o produto novamente e confirme o valor em
    `custoUnitario`. Atualize a Inteligência. Não confunda um formulário preenchido com gravação confirmada.
 
-Este trabalho não acessou credenciais nem executou SQL no banco de produção. O sucesso
-dos testes locais não confirma qual deployment ou banco está ativo em produção.
+Os testes locais usam banco isolado. Confira o backend e o banco da sua instalação
+ao validar os recursos publicados.
 
 ## Cálculo do gráfico
 

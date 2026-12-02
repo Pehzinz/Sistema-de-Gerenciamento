@@ -96,7 +96,7 @@ test('API antiga não recebe cadastro de cota nem produz falso sucesso', async (
   await page.getByLabel('Limite de vendas').fill('5');
   await page.getByLabel('Renovar a cada').fill('3');
   await page.getByRole('button', { name: '+ Cadastrar produto', exact: true }).click();
-  await expect.poll(() => mensagens.at(-1)).toContain('Atualize o back-end');
+  await expect.poll(() => mensagens.at(-1)).toContain('Atualize o backend da sua instalação');
   expect(gravacoes).toBe(0); await expect(page).toHaveURL(/cadastrar-produto$/);
   await expect(page.getByLabel('Limite de vendas')).toHaveValue('5');
 });

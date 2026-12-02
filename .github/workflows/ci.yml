@@ -39,3 +39,29 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Preparar ambiente descartável
+        run: |
+          cp .env.example .env
+          printf '\nPOSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)" >> .env
+          printf 'JWT_SECRET=%s\n' "$(openssl rand -hex 32)" >> .env
+          docker compose config --quiet
+      - name: Construir e iniciar com PostgreSQL
+        run: docker compose up --build -d --wait --wait-timeout 180
+      - name: Verificar instalação sem APIs externas
+        run: node scripts/smoke-compose.mjs
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker compose logs --tail=100
+      - name: Encerrar ambiente de teste
+        if: always()
+        run: docker compose down

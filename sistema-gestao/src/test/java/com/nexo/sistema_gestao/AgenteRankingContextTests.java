@@ -1,6 +1,6 @@
 package com.nexo.sistema_gestao;
 
-import com.nexo.sistema_gestao.controller.GeminiController;
+import com.nexo.sistema_gestao.controller.AgenteController;
 import com.nexo.sistema_gestao.model.*;
 import com.nexo.sistema_gestao.repository.*;
 import com.nexo.sistema_gestao.service.*;
@@ -14,12 +14,12 @@ import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-class GeminiRankingContextTests {
+class AgenteRankingContextTests {
     @Test void naturalLanguageQuestionIncludesRealUnitRankingInAiContext() {
-        GeminiController controller = new GeminiController();
-        var ai = mock(GeminiService.class); var estatisticas = mock(EstatisticaService.class);
+        AgenteController controller = new AgenteController();
+        var ai = mock(AgenteIaService.class); var estatisticas = mock(EstatisticaService.class);
         var produtos = mock(ProdutoRepository.class); var vendas = mock(VendaRepository.class);
-        ReflectionTestUtils.setField(controller, "geminiService", ai);
+        ReflectionTestUtils.setField(controller, "agenteIaService", ai);
         ReflectionTestUtils.setField(controller, "estatisticaService", estatisticas);
         ReflectionTestUtils.setField(controller, "produtoRepository", produtos);
         ReflectionTestUtils.setField(controller, "vendaRepository", vendas);
